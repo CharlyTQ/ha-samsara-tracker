@@ -1,0 +1,20 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Connect to Samsara",
+        "description": "Enter your Samsara API token to track vehicle engine state and location.",
+        "data": {
+          "api_token": "API Token"
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "The API token was rejected by Samsara. Double-check it and try again.",
+      "cannot_connect": "Could not reach Samsara. Check your network connection and try again."
+    },
+    "abort": {
+      "already_configured": "This Samsara account is already configured."
+    }
+  }
+}
