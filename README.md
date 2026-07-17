@@ -16,13 +16,25 @@ A custom Home Assistant integration that connects to the [Samsara](https://www.s
 
 ## Installation via HACS
 
-1. In HACS, go to **Integrations** → the three-dot menu (top right) → **Custom repositories**
-2. Add this repository URL: `https://github.com/CharlyTQ/ha-samsara-tracker`
-3. Category: **Integration**
-4. Find "Samsara Vehicle Tracker" in HACS and click **Download**
-5. Restart Home Assistant
-6. Go to **Settings → Devices & Services → Add Integration**, search for "Samsara Vehicle Tracker"
-7. Paste in your Samsara API token when prompted
+This repository provides both the integration and the dashboard card. Add it twice — once per category:
+
+**1. Integration:**
+- HACS → Integrations → ⋮ → Custom repositories
+- Add `https://github.com/CharlyTQ/ha-samsara-tracker`, category **Integration**
+- Find "Samsara Vehicle Tracker" → Download → restart Home Assistant
+- Settings → Add Integration → search "Samsara Vehicle Tracker" → enter your Samsara API token
+
+**2. Dashboard card:**
+- HACS → Frontend → ⋮ → Custom repositories
+- Add the same URL, category **Plugin**
+- Find "Samsara Vehicle Tracker" → Download
+- Add the card to a dashboard manually:
+```yaml
+type: custom:samsara-tracker-card
+title: Vehicle Fleet
+entities:
+  - binary_sensor.your_vehicle_engine
+```
 
 ## Entities created
 
