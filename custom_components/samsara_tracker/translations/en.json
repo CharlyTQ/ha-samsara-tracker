@@ -1,0 +1,42 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Connect to Samsara",
+        "description": "Enter a read-only Samsara API token with the Read Vehicle Statistics permission.",
+        "data": { "api_token": "API token" }
+      },
+      "reauth_confirm": {
+        "title": "Samsara needs a new token",
+        "description": "Samsara rejected the saved token. Enter a new one. Your vehicles and settings stay as they are.",
+        "data": { "api_token": "API token" }
+      }
+    },
+    "error": {
+      "invalid_auth": "Samsara rejected this token. Check it, and check that it has the Read Vehicle Statistics permission.",
+      "cannot_connect": "Could not get data from Samsara. Try again in a few minutes.",
+      "wrong_account": "This token belongs to an account with different vehicles."
+    },
+    "abort": {
+      "already_configured": "This Samsara account is already configured.",
+      "reauth_successful": "The new token works."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Samsara options",
+        "data": { "scan_interval": "Update every" }
+      }
+    }
+  },
+  "entity": {
+    "binary_sensor": { "engine": { "name": "Engine" } },
+    "sensor": {
+      "engine_state": {
+        "name": "Engine state",
+        "state": { "on": "On", "idle": "Idle", "off": "Off" }
+      }
+    }
+  }
+}
