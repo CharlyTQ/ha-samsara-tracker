@@ -4,31 +4,36 @@ A custom Home Assistant integration that connects to the [Samsara](https://www.s
 
 ## Features
 
-- **Engine on/off status** per vehicle, as a `binary_sensor`
-- **Live GPS location** per vehicle, as a `device_tracker` — shows up automatically on Home Assistant's built-in Map
-- Polls Samsara every 60 seconds
-- Configured entirely through the UI (no YAML editing required)
+- **Engine running** per vehicle, as a `binary_sensor`. It is on while the engine runs, also when idling
+- **Engine state** per vehicle, as a `sensor` with Samsara's own state: on, idle or off
+- **Live GPS location** per vehicle, as a `device_tracker` that you can show on a map
+- A dashboard card, included with the integration
+- New vehicles appear on their own, and data that Samsara does not send shows as unknown
+- Asks for a new token when Samsara rejects the saved one, and keeps your vehicles and settings
+- Polls Samsara every 60 seconds. You can change this in the integration's options
 
 ## Prerequisites
 
-- A Samsara account with API access
-- A Samsara API token with read access to vehicle stats (Settings → API Tokens in your Samsara dashboard)
+- Home Assistant 2025.8 or later
+- A Samsara API token (Settings > API Tokens in your Samsara dashboard). Give it only the **Read Vehicle Statistics** permission
 
-## Installation via HACS
+## Installation
 
-This repository provides both the integration and the dashboard card. Add it twice — once per category:
+One download installs both the integration and the card.
 
-**1. Integration:**
-- HACS → Integrations → ⋮ → Custom repositories
-- Add `https://github.com/CharlyTQ/ha-samsara-tracker`, category **Integration**
-- Find "Samsara Vehicle Tracker" → Download → restart Home Assistant
-- Settings → Add Integration → search "Samsara Vehicle Tracker" → enter your Samsara API token
+1. Open the Marketplace in Home Assistant, or HACS on versions before 2026.11
+2. Add `https://github.com/CharlyTQ/ha-samsara-tracker` as a custom repository, type **Integration**
+3. Download "Samsara Vehicle Tracker" and restart Home Assistant
+4. Go to Settings > Devices & services > Add integration, search for "Samsara Vehicle Tracker" and enter your token
 
-**2. Dashboard card:**
-- HACS → Frontend → ⋮ → Custom repositories
-- Add the same URL, category **Plugin**
-- Find "Samsara Vehicle Tracker" → Download
-- Add the card to a dashboard manually:
+### Upgrading from 1.1.0
+
+The card is now part of the integration. If you installed it separately as a dashboard plugin, remove that download.
+
+## Dashboard card
+
+Add "Samsara Vehicle Tracker" from the card picker, or use YAML:
+
 ```yaml
 type: custom:samsara-tracker-card
 title: Vehicle Fleet
@@ -39,8 +44,18 @@ entities:
 ## Entities created
 
 For each vehicle in your Samsara fleet, this creates:
-- `binary_sensor.<vehicle_name>_engine` — engine running state
-- `device_tracker.<vehicle_name>` — GPS location
+- `binary_sensor.<vehicle_name>_engine`: whether the engine is running
+- `sensor.<vehicle_name>_engine_state`: on, idle or off
+- `device_tracker.<vehicle_name>`: GPS location
+
+## Development
+
+The tests use a fake Samsara server and need no token.
+
+```
+pip install -r requirements_test.txt
+python -m pytest tests
+```
 
 ## Disclaimer
 

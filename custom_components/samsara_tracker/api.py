@@ -1,14 +1,15 @@
 """Samsara API client for the Vehicle Tracker integration."""
 from __future__ import annotations
 
-import logging
 from dataclasses import dataclass
+from typing import Any
 
 import aiohttp
 
 from .const import API_BASE_URL, STATS_ENDPOINT, STATS_TYPES
 
-_LOGGER = logging.getLogger(__name__)
+TIMEOUT = aiohttp.ClientTimeout(total=30)
+ENGINE_STATES = ("On", "Idle", "Off")
 
 
 class SamsaraApiError(Exception):
@@ -25,12 +26,19 @@ class VehicleData:
 
     id: str
     name: str
-    engine_on: bool
+    engine_state: str | None  # "On", "Idle", "Off", or None if not reported
     latitude: float | None
     longitude: float | None
     speed_mph: float | None
     heading: float | None
     address: str | None
+
+    @property
+    def engine_on(self) -> bool | None:
+        """Return if the engine runs. Idle means running but not moving."""
+        if self.engine_state is None:
+            return None
+        return self.engine_state in ("On", "Idle")
 
 
 class SamsaraApiClient:
@@ -46,55 +54,61 @@ class SamsaraApiClient:
         cursor: str | None = None
 
         while True:
-            params = {"types": STATS_TYPES}
-            if cursor:
-                params["after"] = cursor
-
-            headers = {"Authorization": f"Bearer {self._token}"}
-            url = f"{API_BASE_URL}{STATS_ENDPOINT}"
-
+            payload = await self._get_page(cursor)
             try:
-                async with self._session.get(
-                    url, headers=headers, params=params
-                ) as resp:
-                    if resp.status in (401, 403):
-                        raise SamsaraAuthError(
-                            f"Samsara rejected the API token (status {resp.status})"
-                        )
-                    if resp.status != 200:
-                        body = await resp.text()
-                        raise SamsaraApiError(
-                            f"Unexpected status {resp.status}: {body}"
-                        )
-                    payload = await resp.json()
-            except aiohttp.ClientError as err:
-                raise SamsaraApiError(f"Network error contacting Samsara: {err}") from err
+                vehicles.extend(parse_vehicle(item) for item in payload["data"])
+                pagination = payload.get("pagination") or {}
+                next_cursor = pagination.get("endCursor")
+                has_next = pagination.get("hasNextPage")
+            except (AttributeError, KeyError, TypeError) as err:
+                raise SamsaraApiError("Samsara sent an unexpected response") from err
 
-            for item in payload.get("data", []):
-                vehicles.append(self._parse_vehicle(item))
+            if not has_next:
+                return vehicles
+            if not next_cursor or next_cursor == cursor:
+                raise SamsaraApiError("Samsara sent an incomplete vehicle list")
+            cursor = next_cursor
 
-            pagination = payload.get("pagination", {})
-            if pagination.get("hasNextPage"):
-                cursor = pagination.get("endCursor")
-            else:
-                break
+    async def _get_page(self, cursor: str | None) -> dict[str, Any]:
+        """Fetch one page of stats."""
+        params = {"types": STATS_TYPES}
+        if cursor:
+            params["after"] = cursor
 
-        return vehicles
+        try:
+            async with self._session.get(
+                f"{API_BASE_URL}{STATS_ENDPOINT}",
+                headers={"Authorization": f"Bearer {self._token}"},
+                params=params,
+                timeout=TIMEOUT,
+            ) as resp:
+                if resp.status in (401, 403):
+                    raise SamsaraAuthError(
+                        f"Samsara rejected the API token (status {resp.status})"
+                    )
+                if resp.status != 200:
+                    raise SamsaraApiError(f"Unexpected status {resp.status}")
+                return await resp.json()
+        except (aiohttp.ClientError, TimeoutError, ValueError) as err:
+            raise SamsaraApiError(
+                f"Error contacting Samsara: {type(err).__name__}"
+            ) from err
 
-    @staticmethod
-    def _parse_vehicle(item: dict) -> VehicleData:
-        """Convert one raw Samsara vehicle dict into a VehicleData object."""
-        engine_state = item.get("engineState", {})
-        gps = item.get("gps", {})
-        reverse_geo = gps.get("reverseGeo", {})
 
-        return VehicleData(
-            id=item["id"],
-            name=item.get("name", "Unknown vehicle"),
-            engine_on=engine_state.get("value") == "On",
-            latitude=gps.get("latitude"),
-            longitude=gps.get("longitude"),
-            speed_mph=gps.get("speedMilesPerHour"),
-            heading=gps.get("headingDegrees"),
-            address=reverse_geo.get("formattedLocation"),
-        )
+def parse_vehicle(item: dict[str, Any]) -> VehicleData:
+    """Convert one raw Samsara vehicle dict into a VehicleData object."""
+    # Samsara leaves out, or sends null for, whatever a vehicle has not reported.
+    gps = item.get("gps") or {}
+    reverse_geo = gps.get("reverseGeo") or {}
+    state = (item.get("engineState") or {}).get("value")
+
+    return VehicleData(
+        id=str(item["id"]),
+        name=item.get("name") or "Unknown vehicle",
+        engine_state=state if state in ENGINE_STATES else None,
+        latitude=gps.get("latitude"),
+        longitude=gps.get("longitude"),
+        speed_mph=gps.get("speedMilesPerHour"),
+        heading=gps.get("headingDegrees"),
+        address=reverse_geo.get("formattedLocation"),
+    )
